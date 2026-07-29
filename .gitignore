@@ -1,0 +1,6 @@
+node_modules/
+auth_info/
+backups/
+*.log
+My-Analyze-logs.md
+My-Resources.md

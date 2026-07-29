@@ -1,0 +1,30 @@
+{
+  "authDir": "./auth_info",
+  "backupDir": "./backups",
+  "deletedArchiveDir": "./backups/_deleted-archive",
+
+  "filters": {
+    "chats": [],
+    "keywords": [],
+    "from": []
+  },
+
+  "cleanup": {
+    "retentionDays": 90,
+    "deleteMedia": true,
+    "actionDelayMs": 600,
+    "maxActionsPerRun": 500,
+    "archiveBeforeDelete": true,
+    "excludeJids": [],
+    "keywordMatchMode": "or"
+  },
+
+  "backup": {
+    "downloadMedia": true,
+    "historySyncWaitMs": 25000,
+    "backfillTargetedChats": true,
+    "backfillRounds": 6,
+    "backfillBatchSize": 50,
+    "backfillRoundWaitMs": 8000
+  }
+}

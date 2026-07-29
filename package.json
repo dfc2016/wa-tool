@@ -1,0 +1,21 @@
+{
+  "name": "wa-tool",
+  "version": "1.0.0",
+  "description": "Personal WhatsApp backup + storage cleanup tool (unofficial, local, on-demand)",
+  "type": "module",
+  "main": "bin/backup.js",
+  "scripts": {
+    "login": "node bin/login.js",
+    "list": "node bin/list-chats.js",
+    "backup": "node bin/backup.js",
+    "cleanup": "node bin/cleanup.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.0.0-rc13",
+    "fs-extra": "^11.3.6",
+    "pino": "^10.3.1",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
