@@ -31,7 +31,7 @@ if (cliArgs.resync) {
 
 // We don't need full message history here, just the chat/contact lists —
 // those sync as part of the same history-sync stream regardless.
-const sock = await connect(config.authDir, { syncFullHistory: false, resync: cliArgs.resync });
+const sock = await connect(config.authDir, { syncFullHistory: true, resync: cliArgs.resync });
 idx.attach(sock);
 
 log(`Waiting ${config.backup.historySyncWaitMs}ms to collect your chat/contact list...`);
