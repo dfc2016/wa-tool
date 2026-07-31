@@ -22,7 +22,7 @@ Example: I give you wa-tool-V-X-Y-rtc.zip. You make the NEXT-STEP. Then you will
 
 New request to change: First, analyze the data in the /backups directory. These are real data from a WhatsApp account. There are two types of chat data: 1-to-1 chat by contact and 1-to-many chat by group. Second, add a new command to wa-tool to look up messages by user in a group chat.
 
-### NEXT-STEP
+### STEP-1
 
 Issue: the lookup feature don't work You must use my test data in the /wa-tool/backups directory. Look at messages.jsonl, line 163 in the **/wa-tool/backups/51942152182-1528903020_g.us** directory This object It'a a message send by contact "Milton T Prj Lead Venta Digital IBK NTT-DATA LIMA".
 
@@ -47,3 +47,13 @@ $npm run lookup -- --chats "NTTData - Venta Digital" --from "51965773045"
 2026-07-31T07:27:27.174Z - Author filter active — only messages from: 51965773045
 
 2026-07-31T07:27:27.198Z - No matching messages found in your local backup.
+
+**Resolution:** Two root causes found and fixed, both verified against the actual data referenced above:
+1. Every message in that chat had `participant: null` because sender identity was arriving in `WebMessageInfo`'s top-level `participant` field (and/or `pushName`), not `key.participant`, which was the only field ever read. Fixed in `src/store.js`.
+2. Even with the participant correctly captured (as the `@lid` form), matching by phone number still failed because nothing bridged the `@lid` JID to its phone-number JID at match time. Fixed by persisting `lid-pn-map.json` (`src/identity.js`) and using it in `--chats`/`--from` matching (`src/filters.js`, `bin/lookup.js`, `bin/cleanup.js`).
+
+Also added: `pushName`-based name matching for senders with no `contacts.json` entry, and de-duplication in `loadMessages` (last-write-wins by message id) so a corrected re-sync of an old, broken record actually takes effect.
+
+### NEXT-STEP
+
+

@@ -87,7 +87,14 @@ export async function saveMessage(backupDir, jid, msg, { downloadMedia = true } 
   const record = {
     id: msg.key?.id,
     remoteJid: msg.key?.remoteJid || jid,
-    participant: msg.key?.participant || null, // set for messages from others in a group
+    // Group-message sender identity can show up in either place depending
+    // on how the message arrived — key.participant is the usual spot, but
+    // WebMessageInfo also carries its own top-level `participant` field,
+    // which some sync paths (notably the embedded chat-preview fallback)
+    // populate instead. Missing this meant sender attribution silently
+    // failed for messages sourced that way, even though the data was there.
+    participant: msg.key?.participant || msg.participant || null,
+    pushName: msg.pushName || null, // sender's self-set display name — useful when they're not a saved contact
     fromMe: !!msg.key?.fromMe,
     timestamp: Number(msg.messageTimestamp) || Math.floor(Date.now() / 1000),
     text: extractText(msg),
@@ -117,22 +124,29 @@ export async function saveMessage(backupDir, jid, msg, { downloadMedia = true } 
   return record;
 }
 
-/** Reads back all locally-backed-up messages for a chat, oldest info included. */
+/**
+ * Reads back all locally-backed-up messages for a chat. If the same message
+ * id was appended more than once (e.g. an older sync captured incomplete
+ * data and a later one filled it in), the most recently-appended record
+ * wins — this lets a corrected re-sync take effect without needing to edit
+ * or clear the underlying file.
+ */
 export async function loadMessages(backupDir, jid) {
   const file = messagesFile(backupDir, jid);
   if (!(await fs.pathExists(file))) return [];
   const content = await fs.readFile(file, 'utf8');
-  return content
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
+  const byId = new Map();
+  for (const line of content.split('\n')) {
+    if (!line) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (record?.id) byId.set(record.id, record);
+  }
+  return [...byId.values()];
 }
 
 /**

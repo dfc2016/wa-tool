@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { loadMessages } from '../src/store.js';
+import { loadAliasMap } from '../src/identity.js';
 import { log } from '../src/logger.js';
 import { parseArgs, USAGE } from '../src/cli.js';
 import { matchesChatFilter, matchesKeywords, matchesAuthorFilter } from '../src/filters.js';
@@ -47,10 +48,17 @@ function nameFor(jid) {
   return contactsJson[jid]?.name || chatsJson[jid]?.name || jid;
 }
 
+const aliasesFor = await loadAliasMap(backupDir);
+
 function senderLabel(m) {
   if (m.fromMe) return 'You';
   const authorJid = m.participant || m.remoteJid;
-  return nameFor(authorJid);
+  const known = nameFor(authorJid);
+  // nameFor() falls back to returning the raw jid itself when nothing is
+  // known — prefer the sender's own self-set display name over that, if we
+  // captured one, since it's more readable than a bare JID.
+  if (known === authorJid && m.pushName) return m.pushName;
+  return known;
 }
 
 function formatTimestamp(unixSeconds) {
@@ -73,10 +81,10 @@ for (const folder of chatFolders) {
   const messages = await loadMessages(backupDir, folder);
   if (messages.length === 0) continue;
   const jid = messages[0].remoteJid || folder;
-  if (!matchesChatFilter(jid, nameFor(jid), chatFilter)) continue;
+  if (!matchesChatFilter(jid, nameFor(jid), chatFilter, aliasesFor)) continue;
 
   const matched = messages
-    .filter((m) => matchesAuthorFilter(m, authorFilter, nameFor))
+    .filter((m) => matchesAuthorFilter(m, authorFilter, nameFor, aliasesFor))
     .filter((m) => keywords.length === 0 || matchesKeywords(m.text, keywords))
     .sort((a, b) => a.timestamp - b.timestamp);
 

@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { connect } from '../src/session.js';
 import { loadMessages, archiveMessages } from '../src/store.js';
+import { loadAliasMap } from '../src/identity.js';
 import { log } from '../src/logger.js';
 import { parseArgs, USAGE } from '../src/cli.js';
 import { matchesChatFilter, matchesKeywords, matchesAuthorFilter } from '../src/filters.js';
@@ -55,6 +56,8 @@ function nameFor(jid) {
   return contactsJson[jid]?.name || chatsJson[jid]?.name || jid;
 }
 
+const aliasesFor = await loadAliasMap(backupDir);
+
 // A message is eligible for cleanup if it's old enough, OR (if keywords are
 // given) if its text matches one of them — "and" mode requires both.
 // An empty keyword list never restricts anything; only age applies then.
@@ -88,12 +91,12 @@ for (const folder of chatFolders) {
   if (messages.length === 0) continue;
   const jid = messages[0].remoteJid || folder;
   if (excludeSet.has(jid)) continue;
-  if (!matchesChatFilter(jid, nameFor(jid), chatFilter)) {
+  if (!matchesChatFilter(jid, nameFor(jid), chatFilter, aliasesFor)) {
     skippedByFilter++;
     continue;
   }
 
-  const inScope = messages.filter((m) => matchesAuthorFilter(m, authorFilter, nameFor));
+  const inScope = messages.filter((m) => matchesAuthorFilter(m, authorFilter, nameFor, aliasesFor));
   const withReason = inScope.map((m) => ({ m, ...isEligible(m) }));
   const old = withReason.filter((r) => r.eligible).map((r) => ({ ...r.m, _reason: r.reason }));
   if (old.length > 0) plan.push({ folder, jid, old });

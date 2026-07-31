@@ -101,20 +101,47 @@ export function createIdentityIndex() {
     sock.ev.on('lid-mapping.update', (mapping) => addLidPnMapping(mapping));
   }
 
-  return { chatsMap, contactsMap, upsertChat, upsertContact, addLidPnMappings, finalize, nameFor, attach };
+  return { chatsMap, contactsMap, lidPnPairs, upsertChat, upsertContact, addLidPnMappings, finalize, nameFor, attach };
 }
 
 /**
- * Loads previously-saved chats.json/contacts.json (if present) into the
- * index before a run starts, so this run builds on everything ever learned
- * rather than starting from zero. Safe to call even if neither file exists
- * yet (first run).
+ * Loads the persisted lid/pn pairs and builds a simple jid -> [aliasJids]
+ * lookup. Used by commands like lookup/cleanup that only read from disk
+ * (no live connection, so no fresh lidPnMappings arrive) but still need to
+ * bridge "phone number" filters against messages whose stored participant
+ * is the @lid form of the same person, or vice versa.
+ */
+export async function loadAliasMap(backupDir) {
+  const lidPnPath = path.join(backupDir, 'lid-pn-map.json');
+  const pairs = (await fs.pathExists(lidPnPath)) ? await fs.readJson(lidPnPath) : [];
+
+  const aliases = new Map();
+  const add = (jid, alias) => {
+    if (!aliases.has(jid)) aliases.set(jid, new Set());
+    aliases.get(jid).add(alias);
+  };
+  for (const { pn, lid } of pairs) {
+    if (!pn || !lid) continue;
+    add(pn, lid);
+    add(lid, pn);
+  }
+
+  return (jid) => [...(aliases.get(jid) || [])];
+}
+
+/**
+ * Loads previously-saved chats.json/contacts.json/lid-pn-map.json (if
+ * present) into the index before a run starts, so this run builds on
+ * everything ever learned rather than starting from zero. Safe to call even
+ * if none of these files exist yet (first run).
  */
 export async function loadPersisted(idx, backupDir) {
   const chatsPath = path.join(backupDir, 'chats.json');
   const contactsPath = path.join(backupDir, 'contacts.json');
+  const lidPnPath = path.join(backupDir, 'lid-pn-map.json');
   const chats = (await fs.pathExists(chatsPath)) ? await fs.readJson(chatsPath) : {};
   const contacts = (await fs.pathExists(contactsPath)) ? await fs.readJson(contactsPath) : {};
+  const lidPnPairs = (await fs.pathExists(lidPnPath)) ? await fs.readJson(lidPnPath) : [];
 
   for (const [jid, info] of Object.entries(chats)) {
     idx.chatsMap.set(jid, { name: info?.name || null, isGroup: !!info?.isGroup });
@@ -122,6 +149,7 @@ export async function loadPersisted(idx, backupDir) {
   for (const [jid, info] of Object.entries(contacts)) {
     idx.contactsMap.set(jid, { name: info?.name || null, notify: info?.notify || null });
   }
+  idx.addLidPnMappings(lidPnPairs);
 
   return { chatsKnown: Object.keys(chats).length, contactsKnown: Object.keys(contacts).length };
 }
@@ -142,9 +170,18 @@ export async function savePersisted(idx, backupDir) {
   for (const [jid, info] of idx.contactsMap.entries()) {
     contactsOut[jid] = { name: info.name || jid, notify: info.notify || null };
   }
+  const seenPairs = new Set();
+  const lidPnOut = [];
+  for (const { pn, lid } of idx.lidPnPairs) {
+    const key = `${pn}|${lid}`;
+    if (seenPairs.has(key)) continue;
+    seenPairs.add(key);
+    lidPnOut.push({ pn, lid });
+  }
 
   await fs.writeJson(path.join(backupDir, 'chats.json'), chatsOut, { spaces: 2 });
   await fs.writeJson(path.join(backupDir, 'contacts.json'), contactsOut, { spaces: 2 });
+  await fs.writeJson(path.join(backupDir, 'lid-pn-map.json'), lidPnOut, { spaces: 2 });
 
   return { chatsSaved: Object.keys(chatsOut).length, contactsSaved: Object.keys(contactsOut).length };
 }
