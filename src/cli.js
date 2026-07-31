@@ -30,6 +30,9 @@ export function parseArgs(argv) {
     } else if (name === 'days') {
       const n = Number(value);
       if (!Number.isNaN(n)) args.days = n;
+    } else if (name === 'limit') {
+      const n = Number(value);
+      if (!Number.isNaN(n)) args.limit = n;
     }
   }
 
@@ -46,15 +49,18 @@ function splitList(value) {
 
 export const USAGE = `
 Options:
-  --chats "Name or JID,Another Name,..."      Only back up / clean up these chats or groups
-  --from "Name,+phone,me,others,..."          (cleanup only) Only messages from these authors.
+  --chats "Name or JID,Another Name,..."      Only back up / clean up / look up these chats or groups
+  --from "Name,+phone,me,others,..."          (cleanup/lookup) Only messages from these authors.
                                                Special values: "me" (your own messages),
                                                "others" (anyone but you)
-  --keywords "word,phrase,..."                 (cleanup only) Also delete messages containing any
+  --keywords "word,phrase,..."                 (cleanup) Also delete messages containing any
                                                of these, regardless of age
+                                               (lookup) Only messages containing any of these
   --days N                                     (cleanup only) Override the configured retention
                                                period for this run (e.g. --days 0 with --from
                                                others to clear everyone else's messages now)
+  --limit N                                    (lookup only) Max messages to show per chat
+                                               (default 50)
   --resync                                     (backup/list only) Reset the local
                                                accountSyncCounter before connecting, to try to get
                                                a fresh bulk history sync instead of a normal
@@ -67,4 +73,6 @@ Examples:
   npm run cleanup -- --chats "Family Group" --from "Bob"
   npm run cleanup -- --chats "Family Group" --from others --days 0
   npm run backup -- --chats "Family Group" --resync
+  npm run lookup -- --chats "Family Group" --from "Bob"
+  npm run lookup -- --chats "Family Group" --from "Bob" --keywords "invoice"
 `;

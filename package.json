@@ -8,7 +8,8 @@
     "login": "node bin/login.js",
     "list": "node bin/list-chats.js",
     "backup": "node bin/backup.js",
-    "cleanup": "node bin/cleanup.js"
+    "cleanup": "node bin/cleanup.js",
+    "lookup": "node bin/lookup.js"
   },
   "license": "UNLICENSED",
   "private": true,

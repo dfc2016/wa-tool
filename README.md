@@ -133,7 +133,23 @@ Does the person need to be a saved contact? Only if you match by **name** — th
 
 Run `npm run cleanup -- --help` (or `npm run backup -- --help`) any time for a quick reminder of the syntax.
 
-### 3. Forcing a fresh sync attempt: `--resync`
+### 3. Looking up messages: `npm run lookup`
+
+A fully offline, read-only command — no connection to WhatsApp, nothing deleted or modified. It searches whatever you've already backed up.
+
+```bash
+npm run lookup -- --chats "Family Group" --from "Bob"
+```
+
+Finds every message from Bob in "Family Group" and prints them chronologically with sender and timestamp. Combine with `--keywords` to narrow further:
+
+```bash
+npm run lookup -- --chats "Family Group" --from "Bob" --keywords "invoice"
+```
+
+`--chats`, `--from`, and `--keywords` all work exactly like they do for cleanup (see above) — same name/phone/JID matching, same `me`/`others` special values for `--from`. At least one of the three is required. Output is capped at `--limit` messages per chat (default 50, most recent shown first) to avoid flooding your terminal on a chat with a long history — pass a higher `--limit` to see more.
+
+### 4. Forcing a fresh sync attempt: `--resync`
 
 ```bash
 npm run backup -- --chats "Family Group" --resync
