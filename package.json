@@ -9,7 +9,8 @@
     "list": "node bin/list-chats.js",
     "backup": "node bin/backup.js",
     "cleanup": "node bin/cleanup.js",
-    "lookup": "node bin/lookup.js"
+    "lookup": "node bin/lookup.js",
+    "members": "node bin/members.js"
   },
   "license": "UNLICENSED",
   "private": true,

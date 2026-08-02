@@ -75,4 +75,5 @@ Examples:
   npm run backup -- --chats "Family Group" --resync
   npm run lookup -- --chats "Family Group" --from "Bob"
   npm run lookup -- --chats "Family Group" --from "Bob" --keywords "invoice"
+  npm run members -- --chats "Family Group"
 `;

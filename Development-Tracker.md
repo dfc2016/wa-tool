@@ -54,6 +54,49 @@ $npm run lookup -- --chats "NTTData - Venta Digital" --from "51965773045"
 
 Also added: `pushName`-based name matching for senders with no `contacts.json` entry, and de-duplication in `loadMessages` (last-write-wins by message id) so a corrected re-sync of an old, broken record actually takes effect.
 
+### STEP-2
+
+**BE CAREFUL!!!** In the previous NEXT-STEP, you overwritten my version of .gitignore that was contained in my **wa-tool-V-5-3-rtc.zip**. Plus, you overwritten my versions of bin/list-chats.js, bin/login.js src/session.js. Since now, validate and **YOU MUST USE** my version of the sources.
+
+**NEW REQUEST TO CHANGE** Get the member list of a WhatsApp group. Using the Baileys library. Look at the groupMetadata(jid) function provided by the socket object
+
+1. Fetching the Member List
+Call groupMetadata with a specific group JID (e.g., [id]@g.us), it returns a GroupMetadata object.The member list is contained within the participants property of this object.
+...
+const metadata = await sock.groupMetadata("group-id@g.us");
+const participants = metadata.participants; // This is the list of members
+...
+
+2. Participant Data Structure
+Each member in the participants list is represented as a GroupParticipant object , which typically includes:
+
+* id: The user's JID (Local Identifier - LID or Phone Number - PN).
+* admin: Indicates the member's rank, such as "admin", "superadmin", or null if they are a regular member.
+* rank: An alternate way to identify the member's status (e.g., admin).
+
+3. Performance & Caching
+Requesting group metadata frequently can lead to rate limiting or potential bans from WhatsApp. To prevent this, the sources recommend:
+
+* Providing a Cache: Use the cachedGroupMetadata configuration option when creating your socket. This prevents redundant network requests by allowing the library to look up group participants locally before querying the server.
+* Storage: Store the group information in your own database during the initial history sync or when joined to a group.
+
+4. Real-time Updates
+If members join, leave, or change ranks while your bot is running, you can listen for the group-participants.update event to keep your local member list up to date without refetching the full metadata.
+
+...
+sock.ev.on('group-participants.update', async (update) => {
+    console.log(`Action: ${update.action} for group: ${update.id}`);
+    console.log(`Participants affected: ${update.participants}`);
+});
+...
+
+This event reports actions like "add", "remove", "promote" (to admin), and "demote".
+
+**Resolution:**
+- **Baseline issue confirmed and fixed first.** Diffed my working copy against your actual V-5-4-rtc upload and confirmed all four files you flagged (`.gitignore`, `src/session.js`, `bin/login.js`, `bin/list-chats.js`) had indeed reverted to a stale internal copy instead of carrying forward your real changes. Adopted your uploaded files as the source of truth for every file before doing anything else, and verified zero diffs remained.
+- **New feature:** added `npm run members -- --chats "Group Name"` (`bin/members.js`). Verified `groupMetadata`, the `group-participants.update` event, and `cachedGroupMetadata` against the actual installed library before building — one correction to the request as described: the real field is `admin` (`'admin' | 'superadmin' | null`), there's no separate `rank` field.
+- Deliberately did **not** wire up `group-participants.update` — this tool is one-shot/on-demand by design (nothing runs in the background), so a live-updating listener doesn't fit; the command instead saves a dated snapshot to `<chat>/members.json` and documents that it should be re-run to refresh. Also skipped `cachedGroupMetadata` — that's for reducing repeated queries in a long-running process, not relevant to a script that connects, does one query, and exits.
+
 ### NEXT-STEP
 
 

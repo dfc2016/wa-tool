@@ -149,7 +149,17 @@ npm run lookup -- --chats "Family Group" --from "Bob" --keywords "invoice"
 
 `--chats`, `--from`, and `--keywords` all work exactly like they do for cleanup (see above) — same name/phone/JID matching, same `me`/`others` special values for `--from`. At least one of the three is required. Output is capped at `--limit` messages per chat (default 50, most recent shown first) to avoid flooding your terminal on a chat with a long history — pass a higher `--limit` to see more.
 
-### 4. Forcing a fresh sync attempt: `--resync`
+### 4. Listing group members: `npm run members`
+
+```bash
+npm run members -- --chats "Family Group"
+```
+
+Fetches the current member list for a group directly from WhatsApp (via Baileys' `groupMetadata`) — a lightweight, one-off query, not history sync, so it's quick. Shows each member's name (resolved the same way as everywhere else: `contacts.json`, falling back to their WhatsApp-set display name, falling back to their JID) and role (`admin`, `superadmin`, or plain member), admins listed first.
+
+Only works on groups (`--chats` must resolve to at least one known `@g.us` chat — 1:1 chats don't have a member list). Also saves the result to `<chat folder>/members.json` for offline reference. This is a one-shot snapshot, not a live-updating record — membership can change at any time, so re-run the command to refresh it rather than assuming last run's list is still current.
+
+### 5. Forcing a fresh sync attempt: `--resync`
 
 ```bash
 npm run backup -- --chats "Family Group" --resync
