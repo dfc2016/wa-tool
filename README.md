@@ -172,6 +172,18 @@ Baileys only waits for (and the server only pushes) a big bulk chat/contact/mess
 
 Don't reach for `--resync` reflexively on every run — it's meant for the specific situation where a chat keeps coming back empty ("no anchor message yet") across several normal attempts.
 
+### 6. Usage stats
+
+Every `npm run backup` and `npm run list` run automatically counts your local chats, groups, contacts, and total saved messages before and after it runs, prints the before/after/change, and appends the result to `backups/stats.json` — a running history you can look back through over time. This is purely a local count of what's already on disk; no extra WhatsApp queries are made for it.
+
+```
+2026-08-01T00:00:00.000Z - Stats before: chats: 40, groups: 12, contacts: 512, messages: 8213
+2026-08-01T00:00:00.000Z - Stats after:  chats: 41, groups: 12, contacts: 515, messages: 8402
+2026-08-01T00:00:00.000Z - Stats change: chats: +1, groups: 0, contacts: +3, messages: +189
+```
+
+`npm run cleanup`, `npm run lookup`, and `npm run members` don't record stats — cleanup already prints its own before/after counts (deletions), and lookup/members are read-only queries that don't change what's backed up.
+
 ## Configuration (`config.json`)
 
 | Key | Meaning |

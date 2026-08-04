@@ -97,6 +97,11 @@ This event reports actions like "add", "remove", "promote" (to admin), and "demo
 - **New feature:** added `npm run members -- --chats "Group Name"` (`bin/members.js`). Verified `groupMetadata`, the `group-participants.update` event, and `cachedGroupMetadata` against the actual installed library before building — one correction to the request as described: the real field is `admin` (`'admin' | 'superadmin' | null`), there's no separate `rank` field.
 - Deliberately did **not** wire up `group-participants.update` — this tool is one-shot/on-demand by design (nothing runs in the background), so a live-updating listener doesn't fit; the command instead saves a dated snapshot to `<chat>/members.json` and documents that it should be re-run to refresh. Also skipped `cachedGroupMetadata` — that's for reducing repeated queries in a long-running process, not relevant to a script that connects, does one query, and exits.
 
+### STEP-3
+**NEW REQUEST TO CHANGE** Add stats. Every time, run the commands **list** and **backup**, and count the total number of chats, groups, contacts, and messages before and after execution. Always save and update the stats results.
+
+**Resolution:** Added `src/stats.js` (`computeStats`, `recordStatsRun`) — counts 1:1 chats and groups separately from `chats.json` (by `isGroup`), contacts from `contacts.json`, and total messages by reading every chat folder's `messages.jsonl` (using the existing de-duplicating `loadMessages`, so counts match what `lookup`/`cleanup` actually see). Wired into both `bin/list-chats.js` and `bin/backup.js`: snapshot taken before any work starts, snapshot taken again after, both printed along with the delta, and appended (not overwritten) to `backups/stats.json` — a running history across every run. Verified with unit tests covering count accuracy, delta calculation, and that history correctly accumulates across multiple runs rather than replacing the previous entry. First confirmed my working copy still exactly matched your uploaded V-5-5-rtc sources before making any changes.
+
 ### NEXT-STEP
 
 

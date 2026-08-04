@@ -3,6 +3,7 @@ import path from 'path';
 import { connect } from '../src/session.js';
 import { saveMessage, extractEmbeddedMessages } from '../src/store.js';
 import { createIdentityIndex, loadPersisted, savePersisted } from '../src/identity.js';
+import { computeStats, recordStatsRun, formatStats, formatStatsDelta } from '../src/stats.js';
 import { log } from '../src/logger.js';
 import { parseArgs, USAGE } from '../src/cli.js';
 import { matchesChatFilter } from '../src/filters.js';
@@ -16,6 +17,8 @@ if (cliArgs.help) {
 const config = await fs.readJson(new URL('../config.json', import.meta.url));
 const backupDir = path.resolve(config.backupDir);
 await fs.ensureDir(backupDir);
+
+const statsBefore = await computeStats(backupDir);
 
 const STATUS_JID = 'status@broadcast';
 
@@ -199,6 +202,13 @@ log(`  Contacts known in total: ${saved.contactsSaved} (${contactCount} matched 
 log(`  Messages saved:          ${messageCount}`);
 log(`  Media files saved:       ${mediaCount}`);
 log(`Backup folder: ${backupDir}`);
+
+const statsAfter = await computeStats(backupDir);
+const statsRun = await recordStatsRun(backupDir, 'backup', statsBefore, statsAfter);
+log(`Stats before: ${formatStats(statsRun.before)}`);
+log(`Stats after:  ${formatStats(statsRun.after)}`);
+log(`Stats change: ${formatStatsDelta(statsRun.delta)}`);
+log(`Full stats history saved to ${path.join(backupDir, 'stats.json')}`);
 
 await sock.end();
 process.exit(0);
