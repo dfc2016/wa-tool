@@ -3,7 +3,7 @@
  * Supports both "--chats=a,b,c" and "--chats a,b,c".
  */
 export function parseArgs(argv) {
-  const args = { help: false, resync: false };
+  const args = { help: false, resync: false, yes: false };
   const listFlags = new Set(['chats', 'keywords', 'from']);
 
   for (let i = 0; i < argv.length; i++) {
@@ -14,6 +14,10 @@ export function parseArgs(argv) {
     }
     if (token === '--resync') {
       args.resync = true;
+      continue;
+    }
+    if (token === '--yes' || token === '-y') {
+      args.yes = true;
       continue;
     }
 
@@ -66,6 +70,11 @@ Options:
                                                a fresh bulk history sync instead of a normal
                                                reconnect. Best-effort — the server decides whether
                                                to actually send one; not guaranteed.
+  --yes, -y                                    (logout only) Confirm the logout — it revokes your
+                                               session on WhatsApp's servers and deletes your
+                                               local auth_info/ credentials. Irreversible; you'll
+                                               need to run "npm run login" and re-scan a QR code
+                                               afterward.
 
 Examples:
   npm run backup -- --chats "Family Group,+51987654321"
@@ -76,4 +85,5 @@ Examples:
   npm run lookup -- --chats "Family Group" --from "Bob"
   npm run lookup -- --chats "Family Group" --from "Bob" --keywords "invoice"
   npm run members -- --chats "Family Group"
+  npm run logout -- --yes
 `;

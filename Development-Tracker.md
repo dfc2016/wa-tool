@@ -102,6 +102,128 @@ This event reports actions like "add", "remove", "promote" (to admin), and "demo
 
 **Resolution:** Added `src/stats.js` (`computeStats`, `recordStatsRun`) — counts 1:1 chats and groups separately from `chats.json` (by `isGroup`), contacts from `contacts.json`, and total messages by reading every chat folder's `messages.jsonl` (using the existing de-duplicating `loadMessages`, so counts match what `lookup`/`cleanup` actually see). Wired into both `bin/list-chats.js` and `bin/backup.js`: snapshot taken before any work starts, snapshot taken again after, both printed along with the delta, and appended (not overwritten) to `backups/stats.json` — a running history across every run. Verified with unit tests covering count accuracy, delta calculation, and that history correctly accumulates across multiple runs rather than replacing the previous entry. First confirmed my working copy still exactly matched your uploaded V-5-5-rtc sources before making any changes.
 
-### NEXT-STEP
+### STEP-4
+**NEW REQUEST TO CHANGE** Add the new feature Logout. To cleanly add a Logout feature, you must handle the process at two distinct architectural layers: **remotely invalidating the active session on WhatsApp's servers** and **safely purging the stateful session files on the local filesystem**
 
+---
+
+1. Remote Session Invalidation (sock.logout())
+The Baileys socket exposes a native asynchronous method designed specifically to de-authorize and terminate the multi-device connection:
+
+* Signature: logout(msg?: string): Promise<void>
+
+* Behavior: Unlike a routine socket disconnect (which preserves pairing so you can reconnect later), logout() instructs the WhatsApp server to permanently revoke the current device credentials.
+
+// Explicitly close the socket and invalidate the credentials remotely
+await sock.logout('User initiated logout');
+
+---
+
+2. Local State Purging (auth_info/ Cleanup)
+In wa-tool, authentication state, cryptographic keys, and token mappings are saved inside the auth_info/ directory. Once the session is invalidated remotely, any cached credentials in this folder are permanently dead. If these files are not purged, subsequent boot sequences will attempt to hand-shake with invalidated keys, which leads to loop failures, crash-on-start errors, or unhandled promise rejections. To cleanly purge this folder without blocking the Node.js event loop (leveraging the libuv thread pool for file system I/O asynchronously), you must write a clean deletion routine like this blueprint:
+import { promises as fs } from 'fs';
+import * as path from 'path';
+
+async function purgeLocalSession(authFolder: string): Promise<void> {
+    try {
+        const files = await fs.readdir(authFolder);
+        const deletePromises = files.map(file => 
+            fs.unlink(path.join(authFolder, file))
+        );
+        // Execute deletions concurrently to optimize execution time
+        await Promise.all(deletePromises);
+        console.log('Session credentials purged successfully.');
+    } catch (error) {
+        console.error('Failed to clean up authentication directory:', error);
+    }
+}
+
+---
+
+3. Orchestrating the Logout Flow (Architecture)
+To match the CLI architecture of wa-tool (similar to bin/login.js or bin/list-chats.js), you should create a dedicated script at bin/logout.js. This script must establish a connection, dispatch the logout frame to the WhatsApp gateway, wait for the socket state transition to acknowledge the termination, and then asynchronously destroy the local session files.
+
+Here is a architectural blueprint for bin/logout.js:
+import { makeWASocket, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import { promises as fs } from 'fs';
+import * as path from 'path';
+import pino from 'pino';
+
+const AUTH_DIR = path.join(process.cwd(), 'auth_info');
+
+async function executeLogout() {
+    const logger = pino({ level: 'silent' });
+    
+    // 1. Load current auth state
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    
+    // Fast-fail if there is no session to revoke
+    if (!state.creds || !state.creds.me) {
+        console.log('No active session found in auth_info/. Purging directories just in case...');
+        await purgeDirectory(AUTH_DIR);
+        return;
+    }
+
+    console.log(`Initiating logout for session: ${state.creds.me.id}`);
+
+    // 2. Initialize the socket solely to send the logout request
+    const sock = makeWASocket({
+        auth: state,
+        logger,
+        // Disable unnecessary queries during teardown to prevent overhead
+        fireInitQueries: false, 
+        getMessage: async () => undefined
+    });
+
+    // Handle connection state changes to confirm remote termination
+    sock.ev.on('connection.update', async (update) => {
+        const { connection, lastDisconnect } = update;
+        
+        if (connection === 'close') {
+            console.log('Connection closed. Proceeding with file system cleanup...');
+            await purgeDirectory(AUTH_DIR);
+            process.exit(0);
+        }
+    });
+
+    try {
+        // 3. Trigger remote invalidation
+        await sock.logout();
+    } catch (err) {
+        console.error('Failed to communicate logout frame to WhatsApp servers:', err);
+        // Fallback: Force local purge even if the server is unreachable
+        await purgeDirectory(AUTH_DIR);
+        process.exit(1);
+    }
+}
+
+async function purgeDirectory(directory: string): Promise<void> {
+    try {
+        const files = await fs.readdir(directory);
+        await Promise.all(files.map(file => fs.unlink(path.join(directory, file))));
+    } catch (e) {
+        // Handle ENONENT gracefully if the directory does not exist
+    }
+}
+
+executeLogout().catch(console.error);
+
+Adding the NPM Command Script
+Expose this in your package.json to keep CLI interactions unified:
+"scripts": {
+  "logout": "node bin/logout.js"
+}
+Now, developers and users can gracefully disconnect and reset their local environment using a simple:
+npm run logout
+
+**Resolution:** Verified `sock.logout()`, `fireInitQueries`, and `getMessage` against the actual installed library before building (all real). Adapted the blueprint to this project's plain-JS/ESM style and added a few reliability/safety improvements beyond what was described:
+- **Requires explicit `--yes`/`-y` confirmation** before doing anything — this is an irreversible action (revokes the remote session + deletes local credentials), so running it bare just explains the consequences and exits untouched.
+- **Waits for the connection to actually open** before sending the logout frame, rather than firing it immediately as the blueprint did — sending it before the handshake completes is unreliable.
+- **Fallback timeout** in case `logout()` resolves but the server's `close` confirmation never arrives, so the command can't hang forever.
+- Deliberately does **not** use `src/session.js`'s `connect()` helper — that helper auto-retries on a closed connection, which is exactly wrong here (the server closing the connection after logout is success, not a failure to recover from).
+- Tested the confirmation gate, the no-`auth_info/`-folder path, and the empty/invalid-session path directly. The live network logout flow itself can't be tested in this sandbox (no route to WhatsApp's servers), same limitation as every other live-connection command in this project.
+
+First confirmed my working copy still exactly matched your uploaded V-5-6-rtc sources before making any changes.
+
+### NEXT-STEP
 

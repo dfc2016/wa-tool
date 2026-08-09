@@ -10,7 +10,8 @@
     "backup": "node bin/backup.js",
     "cleanup": "node bin/cleanup.js",
     "lookup": "node bin/lookup.js",
-    "members": "node bin/members.js"
+    "members": "node bin/members.js",
+    "logout": "node bin/logout.js"
   },
   "license": "UNLICENSED",
   "private": true,

@@ -184,6 +184,16 @@ Every `npm run backup` and `npm run list` run automatically counts your local ch
 
 `npm run cleanup`, `npm run lookup`, and `npm run members` don't record stats — cleanup already prints its own before/after counts (deletions), and lookup/members are read-only queries that don't change what's backed up.
 
+### 7. Logging out: `npm run logout`
+
+```bash
+npm run logout -- --yes
+```
+
+Revokes your session on WhatsApp's servers (`sock.logout()`) and then permanently deletes your local `auth_info/` credentials. **This is irreversible** — you'll need to run `npm run login` and scan a fresh QR code afterward to use the tool again. Because of that, running it without `--yes` (or `-y`) just explains what it would do and exits without touching anything — you have to explicitly confirm.
+
+If there's no valid session to revoke (e.g. `auth_info/` is empty or missing), it just cleans up and exits — nothing destructive happens in that case since there's nothing to invalidate.
+
 ## Configuration (`config.json`)
 
 | Key | Meaning |
